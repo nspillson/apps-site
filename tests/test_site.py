@@ -147,6 +147,15 @@ class EveryPage(unittest.TestCase):
                 if link.startswith("mailto:"):
                     self.assertEqual(link, f"mailto:{CONTACT}")
 
+    def test_contact_links_opt_out_of_cloudflare_email_obfuscation(self):
+        # spillson.com has Email Address Obfuscation on. It swaps each address for a script-decoded
+        # placeholder, and the CSP blocks every script, so readers would see "[email protected]".
+        anchor = f'<a href="mailto:{CONTACT}">{CONTACT}</a>'
+        for p in PAGES:
+            text = p.read_text()
+            with self.subTest(page=p.name):
+                self.assertEqual(text.count("mailto:"), text.count(f"<!--email_off-->{anchor}<!--/email_off-->"))
+
     def test_every_page_but_404_is_reachable_from_the_index(self):
         seen, todo = set(), ["/"]
         while todo:

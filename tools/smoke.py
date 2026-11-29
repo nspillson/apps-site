@@ -14,10 +14,13 @@ import time
 import urllib.error
 import urllib.request
 
+# The contact link as served. Cloudflare's email obfuscation would replace it with a placeholder
+# that needs a script the CSP blocks, so a page without it fails.
+CONTACT = 'href="mailto:nate@spillson.com"'
 CHECKS = [
     ("/", 200, ["<h1>Apps</h1>"]),
-    ("/coach", 200, ["<h1>Coach</h1>", 'href="/coach/privacy"']),
-    ("/coach/privacy", 200, ["<h1>Coach privacy policy</h1>", "Limited Use requirements"]),
+    ("/coach", 200, ["<h1>Coach</h1>", 'href="/coach/privacy"', CONTACT]),
+    ("/coach/privacy", 200, ["<h1>Coach privacy policy</h1>", "Limited Use requirements", CONTACT]),
     ("/style.css", 200, ["--accent"]),
     ("/no-such-page", 404, ["Page not found"]),
 ]

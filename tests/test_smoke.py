@@ -41,6 +41,12 @@ class Run(unittest.TestCase):
         self.assertIn("/coach: missing 'href=\"/coach/privacy\"'", failures)
         self.assertTrue(any("content-security-policy" in f for f in failures))
 
+    def test_an_obfuscated_contact_address_fails(self):
+        page = (PUBLIC / "coach.html").read_text().replace(
+            smoke.CONTACT, 'href="/cdn-cgi/l/email-protection#6b05"')
+        failures = smoke.run("https://x", site({"/coach": (200, GOOD_HEADERS, page)}))
+        self.assertEqual(failures, [f"/coach: missing {smoke.CONTACT!r}"])
+
     def test_a_soft_404_fails(self):
         failures = smoke.run("https://x", site({"/no-such-page": (200, GOOD_HEADERS, "<h1>Apps</h1>")}))
         self.assertEqual(failures, ["/no-such-page: HTTP 200, want 404"])
