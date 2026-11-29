@@ -1,0 +1,9 @@
+{
+  "_note": "The one input for tools/infra.py. Ids are Cloudflare's own, not secrets. The token comes from CLOUDFLARE_API_TOKEN, set by Nate as a repo secret.",
+  "account_id": "4edcb37d4d8fc26ebce13fef66fab877",
+  "zone": "spillson.com",
+  "zone_id": "4207ef25a20b7da43e0643d98aee1841",
+  "project": "apps-site",
+  "production_branch": "main",
+  "hostname": "apps.spillson.com"
+}

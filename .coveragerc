@@ -1,0 +1,16 @@
+# Branch coverage of tools/, run by CI (pipeline.yml, job test) and `just coverage`.
+# fail_under is a ratchet: raise it when coverage rises, never lower it to make a PR pass.
+[run]
+branch = True
+source =
+    tools
+
+[report]
+fail_under = 97
+skip_empty = True
+show_missing = True
+sort = Cover
+
+[html]
+directory = coverage/html
+title = apps-site coverage

@@ -1,0 +1,113 @@
+name: Pipeline
+
+# Three stages (engineering standard DEL-1 to DEL-5):
+#   test    every push and PR: the site and tool tests under branch coverage (floor in .coveragerc).
+#   plan    every push and PR once APPS_SITE_DEPLOY is "true": tools/infra.py plan, reads only.
+#   deploy  pushes to main only, after test and plan are green and APPS_SITE_DEPLOY is "true".
+#           Creates the Pages project if it's missing, deploys public/, smoke-tests the deployment,
+#           attaches apps.spillson.com and its CNAME, smoke-tests the real hostname and rolls back
+#           on red.
+# CLOUDFLARE_API_TOKEN is a repo secret Nate sets (Account: Cloudflare Pages Edit; Zone
+# spillson.com: DNS Edit). Nothing here prints it.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install coverage
+        run: python3 -m pip install -r requirements-ci.txt
+
+      - name: Tests under branch coverage (fails under the floor in .coveragerc)
+        run: |
+          python3 -m coverage run -m unittest discover -s tests -v
+          python3 -m coverage report
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          {
+            echo "## apps-site coverage"
+            echo '```'
+            python3 -m coverage report --fail-under=0 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  plan:
+    needs: test
+    if: vars.APPS_SITE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Plan (reads only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python3 tools/infra.py plan | tee -a "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: [test, plan]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.APPS_SITE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read the project and account from infra/site.json
+        id: site
+        run: python3 tools/infra.py outputs >> "$GITHUB_OUTPUT"
+
+      - name: Create the Pages project if it's missing
+        run: python3 tools/infra.py apply --only project
+
+      - name: Deploy public/
+        id: pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ steps.site.outputs.account_id }}
+          wranglerVersion: "4"
+          command: pages deploy public --project-name=${{ steps.site.outputs.project }} --branch=main --commit-hash=${{ github.sha }}
+
+      - name: Smoke the deployment
+        run: python3 tools/smoke.py "${{ steps.pages.outputs.deployment-url }}"
+
+      - name: Attach the custom domain and its CNAME
+        run: python3 tools/infra.py apply
+
+      - name: Smoke apps.spillson.com
+        run: python3 tools/smoke.py https://apps.spillson.com --wait 600
+
+      - name: Roll back on red
+        if: failure()
+        run: python3 tools/rollback.py

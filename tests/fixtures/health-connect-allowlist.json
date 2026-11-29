@@ -1,0 +1,24 @@
+{
+  "_note": "Only these Health Connect metrics and workout fields reach a person's repo (umbrella ADR 0015). The Android app converts each to its unit here; the coach drops anything else and fitness-coach's importer maps each name. HRV is RMSSD, kept apart from Apple's SDNN.",
+  "metrics": {
+    "steps": "count",
+    "active_calories": "kcal",
+    "resting_heart_rate": "bpm",
+    "heart_rate_variability_rmssd": "ms",
+    "vo2_max": "mL/kg/min",
+    "weight": "lb",
+    "body_fat": "%",
+    "lean_body_mass": "lb",
+    "sleep_asleep": "h",
+    "sleep_deep": "h",
+    "sleep_light": "h",
+    "sleep_rem": "h",
+    "sleep_awake": "h",
+    "dietary_energy": "kcal",
+    "protein": "g",
+    "carbohydrates": "g",
+    "fat": "g",
+    "fiber": "g"
+  },
+  "workout_fields": ["start", "end", "type", "duration_min", "active_kcal", "avg_hr", "max_hr", "distance_mi", "source_app"]
+}
