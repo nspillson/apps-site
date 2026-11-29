@@ -7,8 +7,10 @@
     infra.py apply [--only KIND]  make the account match; KIND is project, domain or dns
 
 Three things and nothing else: the Pages project, its custom domain and the proxied CNAME that
-points the hostname at the project. It never deletes, and it refuses to replace a DNS record of
-another type at the hostname. The token comes from CLOUDFLARE_API_TOKEN.
+points the hostname at the project. The CNAME target is the pages.dev name Cloudflare gave the
+project, read back from the API, because Cloudflare adds a suffix when the plain name is taken
+(apps-site became apps-site-6j2.pages.dev). It never deletes, and it refuses to replace a DNS
+record of another type at the hostname. The token comes from CLOUDFLARE_API_TOKEN.
 """
 import argparse
 import json
@@ -55,13 +57,21 @@ def desired(cfg):
             "record": {
                 "type": "CNAME",
                 "name": host,
-                "content": f"{cfg['project']}.pages.dev",
                 "proxied": True,
                 "ttl": 1,
                 "comment": "apps-site: Pages custom domain, managed by tools/infra.py",
             },
         },
     }
+
+
+def target(name, project):
+    """The CNAME target: the project's own pages.dev name. Cloudflare picks it, so it is read, never
+    built from the project name. Anything but name.pages.dev or name-suffix.pages.dev is refused."""
+    sub = str((project or {}).get("subdomain", ""))
+    if not re.fullmatch(rf"{re.escape(name)}(-[a-z0-9]+)?\.pages\.dev", sub):
+        raise PlanError(f"the Pages project {name} reports subdomain {sub!r}, not {name}[-suffix].pages.dev")
+    return sub
 
 
 def load(path):
@@ -93,26 +103,32 @@ def plan(want, api):
     if host not in {d.get("name") for d in domains}:
         actions.append({"kind": "domain", "op": "create", "body": {"name": host}})
 
-    rec, zone = want["dns"]["record"], want["dns"]["zone_id"]
+    rec, zone = dict(want["dns"]["record"]), want["dns"]["zone_id"]
+    if not missing:
+        rec["content"] = target(proj["name"], project)
     existing = api.request("GET", f"/zones/{zone}/dns_records", query={"name": host}) or []
     if len(existing) > 1 or any(r.get("type") != "CNAME" for r in existing):
         kinds = ", ".join(sorted(r.get("type", "?") for r in existing))
         raise PlanError(f"{host} already has {kinds} records; replacing them is a person's call")
     if not existing:
-        actions.append({"kind": "dns", "op": "create", "body": dict(rec)})
-    elif (existing[0].get("content"), existing[0].get("proxied")) != (rec["content"], rec["proxied"]):
-        actions.append({"kind": "dns", "op": "update", "id": existing[0]["id"], "body": dict(rec)})
+        actions.append({"kind": "dns", "op": "create", "body": rec})
+    elif (existing[0].get("content"), existing[0].get("proxied")) != (rec.get("content"), rec["proxied"]):
+        actions.append({"kind": "dns", "op": "update", "id": existing[0]["id"], "body": rec})
     return actions
 
 
 def apply(want, actions, api, only=None):
+    """Run the plan's actions. A DNS action planned before the project existed has no target yet;
+    it takes the subdomain from the project this run created, and is refused without one."""
     acct, name, zone = want["account_id"], want["project"]["name"], want["dns"]["zone_id"]
-    done = []
+    done, created = [], None
     for a in actions:
         if only and a["kind"] not in only:
             continue
+        if a["kind"] == "dns" and "content" not in a["body"]:
+            a = {**a, "body": {**a["body"], "content": target(name, created)}}
         if a["kind"] == "project" and a["op"] == "create":
-            api.request("POST", f"/accounts/{acct}/pages/projects", body=a["body"])
+            created = api.request("POST", f"/accounts/{acct}/pages/projects", body=a["body"])
         elif a["kind"] == "project":
             api.request("PATCH", f"/accounts/{acct}/pages/projects/{name}", body=a["body"])
         elif a["kind"] == "domain":
@@ -126,8 +142,11 @@ def apply(want, actions, api, only=None):
 
 
 def describe(action):
-    target = action["body"].get("name", "")
-    return f"{action['op']} {action['kind']} {target}".rstrip()
+    body = action["body"]
+    text = f"{action['op']} {action['kind']} {body.get('name', '')}".rstrip()
+    if action["kind"] == "dns":
+        text += f" -> {body.get('content', 'the new project subdomain')}"
+    return text
 
 
 def main(argv=None, env=None, api_factory=Cloudflare, out=sys.stdout):
@@ -163,7 +182,7 @@ def main(argv=None, env=None, api_factory=Cloudflare, out=sys.stdout):
     if args.command == "apply":
         try:
             apply(want, actions, api, only=args.only)
-        except ApiError as e:
+        except (PlanError, ApiError) as e:
             print(f"infra: {e}", file=sys.stderr)
             return 1
         print("infra: applied", file=out)

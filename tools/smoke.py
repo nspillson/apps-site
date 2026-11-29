@@ -5,7 +5,8 @@
 
 Fetches each page without following redirects and checks its status, its heading and the security
 headers. With --wait it retries every 15 seconds until everything passes or the time runs out, for
-a custom domain whose certificate is still being issued. Exit 0 when every check passes.
+a new deployment or custom domain whose certificate is still being issued. A page that doesn't
+answer at all is reported with the reason (TLS, DNS, timeout). Exit 0 when every check passes.
 """
 import argparse
 import sys
@@ -47,6 +48,9 @@ def run(base, get=fetch):
     failures = []
     for path, status, needles in CHECKS:
         got, headers, body = get(base + path)
+        if got == 0:
+            failures.append(f"{path}: no response ({body.strip()[:200] or 'no reason given'}), want HTTP {status}")
+            continue
         if got != status:
             failures.append(f"{path}: HTTP {got}, want {status}")
             continue

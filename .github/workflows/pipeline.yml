@@ -4,9 +4,10 @@ name: Pipeline
 #   test    every push and PR: the site and tool tests under branch coverage (floor in .coveragerc).
 #   plan    every push and PR once APPS_SITE_DEPLOY is "true": tools/infra.py plan, reads only.
 #   deploy  pushes to main only, after test and plan are green and APPS_SITE_DEPLOY is "true".
-#           Creates the Pages project if it's missing, deploys public/, smoke-tests the deployment,
-#           attaches apps.spillson.com and its CNAME, smoke-tests the real hostname and rolls back
-#           on red.
+#           Creates the Pages project if it's missing, deploys public/, smoke-tests the deployment
+#           (waiting up to 5 minutes, since a new project's pages.dev certificate takes a few),
+#           attaches apps.spillson.com and its CNAME to the project's own pages.dev name,
+#           smoke-tests the real hostname and rolls back on red.
 # CLOUDFLARE_API_TOKEN is a repo secret Nate sets (Account: Cloudflare Pages Edit; Zone
 # spillson.com: DNS Edit). Nothing here prints it.
 
@@ -100,7 +101,7 @@ jobs:
           command: pages deploy public --project-name=${{ steps.site.outputs.project }} --branch=main --commit-hash=${{ github.sha }}
 
       - name: Smoke the deployment
-        run: python3 tools/smoke.py "${{ steps.pages.outputs.deployment-url }}"
+        run: python3 tools/smoke.py "${{ steps.pages.outputs.deployment-url }}" --wait 300
 
       - name: Attach the custom domain and its CNAME
         run: python3 tools/infra.py apply

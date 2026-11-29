@@ -74,7 +74,13 @@ class Main(unittest.TestCase):
         code = smoke.main(["https://x", "--wait", "30"], get=lambda url: (0, {}, "down"),
                           sleep=sleep, clock=lambda: now[0], out=out)
         self.assertEqual(code, 1)
-        self.assertIn("/coach/privacy: HTTP 0", out.getvalue())
+        self.assertIn("/coach/privacy: no response (down), want HTTP 200", out.getvalue())
+
+    def test_no_response_says_why(self):
+        tls = "<urlopen error [SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] sslv3 alert handshake failure>"
+        failures = smoke.run("https://x", site({"/": (0, {}, tls), "/coach": (0, {}, "")}))
+        self.assertIn(f"/: no response ({tls}), want HTTP 200", failures)
+        self.assertIn("/coach: no response (no reason given), want HTTP 200", failures)
 
 
 class Fetch(unittest.TestCase):

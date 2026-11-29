@@ -94,6 +94,9 @@ class DeployOrder(unittest.TestCase):
         self.assertNotIn("--project-name=apps-site", TEXT)
         self.assertIn("steps.site.outputs.project", TEXT)
 
+    def test_the_deployment_smoke_waits_for_its_certificate(self):
+        self.assertIn('tools/smoke.py "${{ steps.pages.outputs.deployment-url }}" --wait', JOBS["deploy"])
+
     def test_smoke_checks_the_hostname_in_the_config(self):
         cfg = json.loads((ROOT / "infra/site.json").read_text())
         self.assertIn(f"tools/smoke.py https://{cfg['hostname']} --wait", JOBS["deploy"])
