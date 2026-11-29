@@ -14,13 +14,15 @@ from cloudflare import ApiError  # noqa: E402
 PROJ = f"/accounts/{ACCOUNT}/pages/projects/apps-site"
 DOMAINS = PROJ + "/domains"
 DNS = f"/zones/{ZONE}/dns_records"
-RECORD = {"id": "r1", "type": "CNAME", "name": "apps.example.com", "content": "apps-site.pages.dev", "proxied": True}
+SUBDOMAIN = "apps-site-6j2.pages.dev"  # Cloudflare adds a suffix when the plain name is taken
+PROJECT = {"name": "apps-site", "production_branch": "main", "subdomain": SUBDOMAIN}
+RECORD = {"id": "r1", "type": "CNAME", "name": "apps.example.com", "content": SUBDOMAIN, "proxied": True}
 
 
 def live(overrides=None):
     """A fake account where everything already matches, with overrides."""
     routes = {
-        ("GET", PROJ): {"name": "apps-site", "production_branch": "main"},
+        ("GET", PROJ): dict(PROJECT),
         ("GET", DOMAINS): [{"name": "apps.example.com"}],
         ("GET", DNS): [dict(RECORD)],
     }
@@ -32,12 +34,11 @@ class Desired(unittest.TestCase):
     def test_the_real_config_is_valid(self):
         want = infra.desired(infra.load(infra.ROOT / "infra/site.json"))
         self.assertEqual(want["domain"]["name"], "apps.spillson.com")
-        self.assertEqual(want["dns"]["record"]["content"], "apps-site.pages.dev")
 
-    def test_the_record_is_always_proxied_cname_to_the_project(self):
+    def test_the_record_is_a_proxied_cname_whose_target_comes_from_cloudflare(self):
         rec = infra.desired(CONFIG)["dns"]["record"]
-        self.assertEqual((rec["type"], rec["name"], rec["content"], rec["proxied"]),
-                         ("CNAME", "apps.example.com", "apps-site.pages.dev", True))
+        self.assertEqual((rec["type"], rec["name"], rec["proxied"]), ("CNAME", "apps.example.com", True))
+        self.assertNotIn("content", rec)
 
     def test_bad_inputs_are_refused(self):
         for key, value in [("account_id", "nope"), ("zone_id", ""), ("project", "Apps Site"),
@@ -65,11 +66,27 @@ class Plan(unittest.TestCase):
         self.assertEqual(api.writes(), [])
 
     def test_a_changed_branch_or_record_is_updated(self):
-        api = live({("GET", PROJ): {"production_branch": "trunk"},
+        api = live({("GET", PROJ): {**PROJECT, "production_branch": "trunk"},
                       ("GET", DNS): [{**RECORD, "proxied": False}]})
         actions = infra.plan(self.want, api)
         self.assertEqual([(a["kind"], a["op"]) for a in actions], [("project", "update"), ("dns", "update")])
         self.assertEqual(actions[1]["id"], "r1")
+
+    def test_the_cname_points_at_the_subdomain_cloudflare_gave_the_project(self):
+        # Regression: the first deploy built apps-site.pages.dev from the project name, but Cloudflare
+        # named the project apps-site-6j2.pages.dev; the plain name belongs to someone else's project.
+        create = infra.plan(self.want, live({("GET", DNS): []}))
+        self.assertEqual(create, [{"kind": "dns", "op": "create", "body": {**infra.desired(CONFIG)["dns"]["record"],
+                                                                         "content": SUBDOMAIN}}])
+        guessed = infra.plan(self.want, live({("GET", DNS): [{**RECORD, "content": "apps-site.pages.dev"}]}))
+        self.assertEqual([(a["op"], a["id"], a["body"]["content"]) for a in guessed], [("update", "r1", SUBDOMAIN)])
+
+    def test_a_subdomain_that_is_not_the_projects_is_refused(self):
+        for sub in ("", None, "evil.pages.dev", "apps-site.pages.dev.evil.com", "apps-site-6j2.example.com",
+                    "apps-siteX.pages.dev", "apps-site-6j2.pages.dev/x"):
+            with self.subTest(sub=sub), self.assertRaises(infra.PlanError):
+                infra.plan(self.want, live({("GET", PROJ): {**PROJECT, "subdomain": sub}}))
+        self.assertEqual(infra.target("apps-site", {"subdomain": "apps-site.pages.dev"}), "apps-site.pages.dev")
 
     def test_another_record_type_at_the_hostname_is_never_replaced(self):
         for records in ([{"type": "A", "content": "192.0.2.1"}], [RECORD, {**RECORD, "id": "r2"}]):
@@ -91,13 +108,28 @@ class Apply(unittest.TestCase):
             {"kind": "project", "op": "create", "body": {"name": "apps-site"}},
             {"kind": "project", "op": "update", "body": {"production_branch": "main"}},
             {"kind": "domain", "op": "create", "body": {"name": "apps.example.com"}},
-            {"kind": "dns", "op": "create", "body": {"name": "apps.example.com"}},
-            {"kind": "dns", "op": "update", "id": "r1", "body": {"name": "apps.example.com"}},
+            {"kind": "dns", "op": "create", "body": {"name": "apps.example.com", "content": SUBDOMAIN}},
+            {"kind": "dns", "op": "update", "id": "r1", "body": {"name": "apps.example.com", "content": SUBDOMAIN}},
         ]
         infra.apply(self.want, actions, api)
         self.assertEqual([(m, p) for m, p, _ in api.writes()], [
             ("POST", f"/accounts/{ACCOUNT}/pages/projects"), ("PATCH", PROJ), ("POST", DOMAINS),
             ("POST", DNS), ("PUT", DNS + "/r1")])
+
+    def test_a_new_project_gives_the_cname_its_target(self):
+        api = FakeCloudflare({("GET", DNS): [], ("POST", f"/accounts/{ACCOUNT}/pages/projects"): dict(PROJECT)})
+        actions = infra.plan(self.want, api)
+        self.assertNotIn("content", actions[-1]["body"])
+        done = infra.apply(self.want, actions, api)
+        self.assertEqual(api.writes()[-1], ("POST", DNS, done[-1]["body"]))
+        self.assertEqual(done[-1]["body"]["content"], SUBDOMAIN)
+
+    def test_a_cname_with_no_target_and_no_new_project_is_refused(self):
+        api = FakeCloudflare({("GET", DNS): []})
+        actions = infra.plan(self.want, api)
+        with self.assertRaises(infra.PlanError):
+            infra.apply(self.want, actions, api, only=["dns"])
+        self.assertEqual(api.writes(), [])
 
     def test_only_limits_what_is_applied(self):
         api = FakeCloudflare()
@@ -144,8 +176,13 @@ class Cli(unittest.TestCase):
         api = live({("GET", DNS): []})
         code, out, _ = self.run_cli(["plan", "--config", self.config_file()], api)
         self.assertEqual(code, 0)
-        self.assertIn("create dns apps.example.com", out)
+        self.assertIn(f"create dns apps.example.com -> {SUBDOMAIN}", out)
         self.assertEqual(api.writes(), [])
+
+    def test_plan_names_an_unknown_target_for_a_new_project(self):
+        code, out, _ = self.run_cli(["plan", "--config", self.config_file()], FakeCloudflare({("GET", DNS): []}))
+        self.assertEqual(code, 0)
+        self.assertIn("create dns apps.example.com -> the new project subdomain", out)
 
     def test_no_changes(self):
         code, out, _ = self.run_cli(["apply", "--config", self.config_file()], live())
@@ -163,6 +200,8 @@ class Cli(unittest.TestCase):
             (live({("GET", DNS): [{"type": "A"}]}), {"CLOUDFLARE_API_TOKEN": "t"}, "replacing"),
             (live({("GET", DNS): [], ("POST", DNS): ApiError(403, "POST", DNS, [])}),
              {"CLOUDFLARE_API_TOKEN": "t"}, "HTTP 403"),
+            (FakeCloudflare({("GET", DNS): [], ("POST", f"/accounts/{ACCOUNT}/pages/projects"): {"name": "apps-site"}}),
+             {"CLOUDFLARE_API_TOKEN": "t"}, "reports subdomain"),
         ]
         for api, env, needle in cases:
             with self.subTest(needle=needle):

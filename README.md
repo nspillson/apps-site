@@ -25,7 +25,7 @@ The suite checks every page (head, one heading, no scripts or outside resources,
 1. `tools/infra.py apply --only project` creates the Pages project `apps-site` if it's missing.
 2. Wrangler deploys `public/` to it.
 3. `tools/smoke.py` checks the new deployment.
-4. `tools/infra.py apply` attaches `apps.spillson.com` and creates its proxied CNAME to `apps-site.pages.dev`.
+4. `tools/infra.py apply` attaches `apps.spillson.com` and creates its proxied CNAME to the project's own `pages.dev` name, which it reads from Cloudflare (`apps-site-6j2.pages.dev`; Cloudflare added the suffix).
 5. `tools/smoke.py https://apps.spillson.com --wait 600` checks the real hostname, waiting up to 10 minutes for its first certificate.
 6. On any failure, `tools/rollback.py` puts production back on the previous good deployment.
 
