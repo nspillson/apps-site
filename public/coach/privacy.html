@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coach privacy policy</title>
+<meta name="description" content="What the Coach training app collects, how it is used, where it is stored and how to have it deleted.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+<p class="crumbs"><a href="/">Apps</a> / <a href="/coach">Coach</a></p>
+<h1>Coach privacy policy</h1>
+<p class="meta">Effective November 29, 2026</p>
+</header>
+<main>
+<p>Coach is a personal training app I built and run for myself and my family. It runs on iPhone, Apple Watch, Android phones and Wear OS watches, and it talks to a small coaching service I host. Only people I invite can use it. This page explains what Coach collects, why, where it is kept and how to have it deleted.</p>
+<p>Coach is made by Nate Berent-Spillson. Questions go to <a href="mailto:nate@spillson.com">nate@spillson.com</a>.</p>
+
+<h2 id="short">The short version</h2>
+<ul>
+<li>Coach collects the workouts and sets you log, plus the health measurements you allow, and uses them only to plan your training and show your progress.</li>
+<li>Your history lives in a private store of your own. Only you and I can reach it.</li>
+<li>Coach has no ads and no analytics or tracking code. It never sells or rents your data.</li>
+<li>You can turn off health access at any time and ask me to delete everything.</li>
+</ul>
+
+<h2 id="sign-in">Signing in</h2>
+<p>Coach has no passwords. Each phone gets its own access token, which the app keeps in the iPhone Keychain or the Android Keystore. If you reach the coaching service through a Google sign-in, Cloudflare Access passes the service your Google email address so it knows who you are.</p>
+<p>The service also keeps a short name for you, your time zone and which health source you use, Apple Health or Health Connect.</p>
+
+<h2 id="logs">What you log</h2>
+<p>Every set you log on your watch or phone records the exercise, the weight, reps or time, any notes and when you logged it. Coach also keeps the breaks you log, edits you make to past workouts, notes on a day and how you hold each lift (a pair of dumbbells, a machine and so on). These go to the coaching service, which uses them to plan your next session.</p>
+
+<h2 id="apple-health">Apple Health on iPhone and Apple Watch</h2>
+<p>With your permission, Coach on iPhone reads these from Apple Health:</p>
+<ul>
+<li>workouts</li>
+<li>heart rate and resting heart rate</li>
+<li>active energy (calories burned)</li>
+<li>walking and running distance</li>
+</ul>
+<p>It uses them to show today's workouts and your history on screen. The Apple Watch app reads heart rate and active energy during workouts you start in Coach and shows them live on your watch, phone and lock screen. Coach saves your gym sessions and breaks to Apple Health as workouts.</p>
+<p>The Coach app does not send Apple Health data to the coaching service. It stays on your devices.</p>
+<p>Health measurements can still reach the service if you set up another app to send them, such as Health Auto Export. That app's own privacy policy covers its side. Once the data arrives, Coach treats it the same way as the Health Connect data described below.</p>
+
+<h2 id="health-connect">Health Connect on Android and Wear OS</h2>
+<p>With your permission, Coach on Android reads these from Health Connect once a day and whenever you open the app:</p>
+<ul>
+<li>steps and active calories burned</li>
+<li>resting heart rate and heart rate variability (HRV)</li>
+<li>VO2 max</li>
+<li>weight, body fat and lean body mass</li>
+<li>sleep: time asleep, time awake and time in deep, light and REM sleep</li>
+<li>nutrition: calories, protein, carbohydrates, fat and fiber</li>
+<li>exercise sessions: start and end time, type, duration, active calories, average and maximum heart rate, distance and the app that recorded the session</li>
+<li>heart rate recorded during an exercise session, used only to work out that session's average and maximum</li>
+</ul>
+<p>Coach sends one day of these at a time to the coaching service. The service keeps only the items on this list and discards anything else.</p>
+<p>The Wear OS app reads heart rate from the watch's sensors during workouts you start in Coach and shows it live. When you finish a workout on the watch, your phone saves it to Health Connect as an exercise session.</p>
+
+<h2 id="ask">Ask</h2>
+<p>Ask lets you type a question to Coach, such as asking for a 30 minute session with only dumbbells. To answer, the coaching service sends your question to Anthropic's Claude API along with a summary of your training: today's planned session, your recent sessions and the moves in them, set counts, any injuries or limits set in your training rules and your readiness for the day, which is worked out from your recent sleep, resting heart rate and HRV. The service keeps the conversation so you can follow up. Anthropic handles that data under its commercial terms.</p>
+<p>Ask is turned off for every account except mine. Accounts that use Health Connect can't use it, so Health Connect data is never sent to Anthropic. If that ever changes, this page will say so first.</p>
+
+<h2 id="use">How Coach uses your data</h2>
+<p>Coach uses your data to plan your workouts and show your progress and history. It also uses it to keep the service running. Nothing else.</p>
+<p>Coach never uses your data for advertising or marketing. It never sells, rents or trades it. It never uses it to train AI models, and never to make decisions about credit, insurance, employment or lending.</p>
+
+<h2 id="where">Where your data lives</h2>
+<p>Coach runs on a few services I pay for. Each one handles your data only to run Coach.</p>
+<ul>
+<li><strong>Cloudflare</strong> checks that every request comes from someone I invited (Cloudflare Access) and carries traffic to the coaching service over an encrypted tunnel.</li>
+<li><strong>Fly.io</strong> runs the coaching service in the United States. It keeps a small database of your recent sets, health days and Ask conversations.</li>
+<li><strong>GitHub</strong> holds your full history in a private repository of your own. The service copies new entries there every 10 minutes.</li>
+<li><strong>Anthropic</strong> answers Ask questions, as described above.</li>
+<li><strong>Grafana Cloud and Healthchecks</strong> watch whether the service is up. They get counts, timings and how old the data is, labeled with your short name. They never get a health value, a logged set or your email address.</li>
+</ul>
+<p>Your data is stored in the United States.</p>
+
+<h2 id="access">Who can see it</h2>
+<p>You see your own data in the app. I run the service, so I can reach stored data too. I only look at someone else's data to fix a problem or when they ask me to. Nobody else has access.</p>
+<p>Each person's data is kept apart. The service answers every request from the caller's own store, and one person's history never shows up in another person's app.</p>
+<p>Coach shares your data with no one beyond the services listed above. If the law ever requires me to hand over information, I'll tell you unless the law forbids it.</p>
+
+<h2 id="health-commitments">Health data commitments</h2>
+<p><strong>Apple HealthKit.</strong> Coach uses HealthKit data only to show your workouts and record your sessions. It doesn't use HealthKit data for advertising, marketing or data mining. It doesn't share HealthKit data with third parties, and it doesn't store HealthKit data in iCloud.</p>
+<p><strong>Health Connect.</strong> The use of information received from Health Connect will adhere to the Health Connect Permissions policy, including the Limited Use requirements. Coach uses Health Connect data only to provide its training features, shares it only with the services above that run Coach and never uses it for ads.</p>
+
+<h2 id="security">Security</h2>
+<ul>
+<li>Every connection is encrypted with HTTPS.</li>
+<li>The coaching service has no public address. It answers only requests Cloudflare Access has already checked, and it verifies each request's signed token again itself.</li>
+<li>Access tokens live in the iPhone Keychain or the Android Keystore, never in plain files.</li>
+<li>Your history sits in a private repository, and the services above keep stored data on encrypted disks.</li>
+<li>Service logs record counts and names. They never record a health value or an email address.</li>
+</ul>
+
+<h2 id="deletion">Keeping and deleting your data</h2>
+<p>Coach keeps your data for as long as you use it. On your phone and watch it keeps only a short queue of sets waiting to upload, and removing the app removes that queue.</p>
+<p>You can turn off Coach's access at any time, in the Health app on iPhone (Settings, then Health, then Data Access and Devices) or in Health Connect's app permissions on Android. Coach stops reading right away. What it already sent stays until you ask me to delete it.</p>
+<p>To delete everything, email <a href="mailto:nate@spillson.com">nate@spillson.com</a>. Within 30 days I'll delete your repository, your database on the coaching service and your entry in its list of people, and I'll revoke your devices' access tokens. Workouts Coach saved into Apple Health or Health Connect belong to those apps, so delete those there.</p>
+
+<h2 id="children">Children</h2>
+<p>Coach is for adults I've invited. It isn't meant for children under 13, and I don't knowingly collect their data.</p>
+
+<h2 id="changes">Changes to this policy</h2>
+<p>If this policy changes, I'll update this page and its effective date and tell everyone using Coach before the change takes effect.</p>
+
+<h2 id="contact">Contact</h2>
+<p>Nate Berent-Spillson, <a href="mailto:nate@spillson.com">nate@spillson.com</a></p>
+</main>
+<footer>
+<p><a href="/coach">About Coach</a> · <a href="/">Apps</a></p>
+</footer>
+</body>
+</html>

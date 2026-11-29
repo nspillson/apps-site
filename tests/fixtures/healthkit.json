@@ -1,0 +1,6 @@
+{
+  "_note": "What the Coach Apple apps read from and write to HealthKit, from fitness-apple at 2197643 (2026-11-29): Coach/Services/HealthKitWorkoutHistory.swift and CoachWatch/Services/HealthKitWorkoutDriver.swift. Refresh this file and the privacy page in the same PR when those change.",
+  "phone_reads": ["workoutType", "heartRate", "activeEnergyBurned", "distanceWalkingRunning", "restingHeartRate"],
+  "watch_reads": ["heartRate", "activeEnergyBurned"],
+  "writes": ["workoutType"]
+}
